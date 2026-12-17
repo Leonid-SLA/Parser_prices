@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мониторинг цен Ozon</title>
+    <link rel="stylesheet" href="/static/style.css?v=5">
+</head>
+<body>
+    <header class="header">
+        <div class="container header-content">
+            <div class="logo">
+                <span class="logo-badge">OZON</span>
+                <span class="logo-text">Price Parser</span>
+            </div>
+            <div class="header-right">
+                <div class="header-stats" id="statsBadge">Готов к поиску</div>
+                <button type="button" class="theme-toggle" id="themeToggleBtn" title="Переключить тему" aria-label="Переключить тему">
+                    <span class="theme-thumb">
+                        <span class="icon-sun">☀️</span>
+                        <span class="icon-moon">🌙</span>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="workspace-layout">
+        <!-- ЛЕВЫЙ ВИДЖЕТ: Категории -->
+        <aside class="side-widget left-widget">
+            <h2 class="widget-title">Категории</h2>
+            <input 
+                type="text" 
+                id="categorySearchInput" 
+                class="widget-input" 
+                placeholder="Поиск категорий..."
+                autocomplete="off"
+            >
+            <div class="categories-list" id="categoriesList"></div>
+            <div class="widget-actions">
+                <button type="button" class="btn-secondary" id="updatePricesBtn">
+                    <span class="btn-text">Обновить цены товаров</span>
+                    <span class="btn-spinner" style="display: none;"></span>
+                </button>
+                <button type="button" class="btn-danger-outline" id="openDeleteModalBtn">
+                    Удалить товары
+                </button>
+            </div>
+        </aside>
+
+        <!-- ЦЕНТРАЛЬНАЯ ЧАСТЬ: Поиск и сетка карточек -->
+        <main class="center-content">
+            <section class="search-section">
+                <h1>Поиск товаров</h1>
+                <p class="subtitle">Введите название товара, чтобы получить актуальные цены, артикулы и фото с первой страницы выдачи</p>
+                
+                <form class="search-form" id="searchForm">
+                    <div class="input-wrapper">
+                        <input 
+                            type="text" 
+                            id="queryInput" 
+                            placeholder="Например: Носки мужские, Беспроводные наушники..." 
+                            autocomplete="off"
+                            required
+                        >
+                        <button type="button" class="clear-btn" id="clearBtn" title="Очистить">✕</button>
+                    </div>
+                    <button type="submit" class="submit-btn" id="submitBtn">Найти товары</button>
+                </form>
+
+                <div class="controls-bar" id="controlsBar" style="display: none;">
+                    <div class="results-info">Найдено позиций: <strong id="countLabel">0</strong></div>
+                    <div class="sort-group">
+                        <label for="sortSelect">Сортировка:</label>
+                        <select id="sortSelect">
+                            <option value="default">По популярности (как на Ozon)</option>
+                            <option value="price_asc">Сначала дешевле</option>
+                            <option value="price_desc">Сначала дороже</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <div class="loader-box" id="loaderBox" style="display: none;">
+                <div class="spinner"></div>
+                <p>Собираем данные с Ozon...</p>
+                <span>Обычно это занимает 7–10 секунд</span>
+            </div>
+
+            <section class="products-grid" id="productsGrid"></section>
+        </main>
+
+        <!-- ПРАВЫЙ ВИДЖЕТ: Выбор товаров для сохранения -->
+        <aside class="side-widget right-widget">
+            <h2 class="widget-title">Выбор для мониторинга</h2>
+            <div class="checklist-container" id="rightChecklist">
+                <div class="empty-hint">Сначала выполните поиск товаров</div>
+            </div>
+            <div class="save-block">
+                <button type="button" class="btn-save" id="saveProductsBtn" disabled>
+                    <span class="save-text">Сохранить товары</span>
+                    <span class="save-check">✓ Сохранено</span>
+                </button>
+                <div class="subtle-note">Товары сохранятся для мониторинга цен</div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО: Удаление категорий -->
+    <div class="modal-backdrop" id="deleteModal" style="display: none;">
+        <div class="modal-window">
+            <div class="modal-header">
+                <h3>Удаление категорий</h3>
+                <button type="button" class="modal-close" id="closeModalBtn">✕</button>
+            </div>
+            <div class="modal-body" id="modalCategoriesList"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn-delete-confirm" id="confirmDeleteBtn">
+                    <span class="del-text">Удалить</span>
+                    <span class="del-check">✓ Удалено</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js?v=5"></script>
+</body>
+</html>

@@ -1,0 +1,403 @@
+let currentItems = new Array();
+let lastSearchQuery = "";
+let savedCategories = new Array();
+
+// Управление темой (Светлая / Тёмная)
+const themeToggleBtn = document.getElementById('themeToggleBtn');
+const savedTheme = localStorage.getItem('ozon_parser_theme');
+
+if (savedTheme === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+}
+
+themeToggleBtn.addEventListener('click', () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    if (isDark) {
+        document.documentElement.removeAttribute('data-theme');
+        localStorage.setItem('ozon_parser_theme', 'light');
+    } else {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        localStorage.setItem('ozon_parser_theme', 'dark');
+    }
+});
+
+// Элементы центрального поиска
+const searchForm = document.getElementById('searchForm');
+const queryInput = document.getElementById('queryInput');
+const clearBtn = document.getElementById('clearBtn');
+const submitBtn = document.getElementById('submitBtn');
+const loaderBox = document.getElementById('loaderBox');
+const productsGrid = document.getElementById('productsGrid');
+const controlsBar = document.getElementById('controlsBar');
+const countLabel = document.getElementById('countLabel');
+const sortSelect = document.getElementById('sortSelect');
+const statsBadge = document.getElementById('statsBadge');
+
+// Элементы правого виджета
+const rightChecklist = document.getElementById('rightChecklist');
+const saveProductsBtn = document.getElementById('saveProductsBtn');
+
+// Элементы левого виджета
+const categorySearchInput = document.getElementById('categorySearchInput');
+const categoriesList = document.getElementById('categoriesList');
+const updatePricesBtn = document.getElementById('updatePricesBtn');
+const openDeleteModalBtn = document.getElementById('openDeleteModalBtn');
+
+// Элементы модального окна удаления
+const deleteModal = document.getElementById('deleteModal');
+const closeModalBtn = document.getElementById('closeModalBtn');
+const modalCategoriesList = document.getElementById('modalCategoriesList');
+const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+
+// Очистка строки поиска
+queryInput.addEventListener('input', () => {
+    clearBtn.style.display = queryInput.value ? 'block' : 'none';
+});
+
+clearBtn.addEventListener('click', () => {
+    queryInput.value = '';
+    clearBtn.style.display = 'none';
+    queryInput.focus();
+});
+
+// Реальный поиск товаров через FastAPI и парсер Ozon
+searchForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const query = queryInput.value.trim();
+    if (!query) return;
+
+    // Сбрасываем сортировку в исходное состояние при новом поиске
+    sortSelect.value = 'default';
+
+    lastSearchQuery = query;
+    submitBtn.disabled = true;
+    loaderBox.style.display = 'block';
+    controlsBar.style.display = 'none';
+    productsGrid.innerHTML = '';
+    statsBadge.textContent = 'Парсинг Ozon...';
+
+    try {
+        const response = await fetch('/api/parser/search?q=' + encodeURIComponent(query));
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || 'Ошибка при получении данных');
+        }
+
+        currentItems = data.items || new Array();
+        
+        if (currentItems.length === 0) {
+            const emptyDiv = document.createElement('div');
+            emptyDiv.className = 'empty-hint';
+            emptyDiv.style.gridColumn = '1/-1';
+            emptyDiv.textContent = 'По вашему запросу товары не найдены';
+            productsGrid.appendChild(emptyDiv);
+            
+            renderRightChecklist(new Array());
+            statsBadge.textContent = 'Ничего не найдено';
+        } else {
+            renderProducts(currentItems);
+            renderRightChecklist(currentItems);
+            controlsBar.style.display = 'flex';
+            countLabel.textContent = currentItems.length;
+            statsBadge.textContent = 'Запрос: «' + query + '»';
+        }
+    } catch (error) {
+        const errDiv = document.createElement('div');
+        errDiv.className = 'empty-hint';
+        errDiv.style.gridColumn = '1/-1';
+        errDiv.style.color = 'var(--danger)';
+        errDiv.textContent = 'Ошибка: ' + error.message;
+        productsGrid.appendChild(errDiv);
+        
+        statsBadge.textContent = 'Ошибка поиска';
+    } finally {
+        submitBtn.disabled = false;
+        loaderBox.style.display = 'none';
+    }
+});
+
+// Сортировка центральных карточек
+sortSelect.addEventListener('change', () => {
+    const mode = sortSelect.value;
+    let sorted = [...currentItems];
+    const parsePrice = (str) => parseInt(str.replace(/\D/g, ''), 10) || 0;
+
+    if (mode === 'price_asc') {
+        sorted.sort((a, b) => parsePrice(a.price) - parsePrice(b.price));
+    } else if (mode === 'price_desc') {
+        sorted.sort((a, b) => parsePrice(b.price) - parsePrice(a.price));
+    }
+
+    renderProducts(sorted);
+});
+// Отрисовка центральных карточек
+function renderProducts(items) {
+    productsGrid.innerHTML = '';
+    items.forEach((item, index) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const inner = document.createElement('div');
+
+        const imgWrap = document.createElement('div');
+        imgWrap.className = 'card-img-wrap';
+
+        const badge = document.createElement('span');
+        badge.className = 'rank-badge';
+        badge.textContent = '#' + (index + 1);
+
+        const img = document.createElement('img');
+        img.src = item.image;
+        img.alt = item.title;
+
+        imgWrap.appendChild(badge);
+        imgWrap.appendChild(img);
+
+        const priceDiv = document.createElement('div');
+        priceDiv.className = 'card-price';
+        priceDiv.textContent = item.price;
+
+        const skuDiv = document.createElement('div');
+        skuDiv.className = 'card-sku';
+
+        const skuSpan = document.createElement('span');
+        skuSpan.textContent = 'Арт: ';
+        const skuStrong = document.createElement('strong');
+        skuStrong.textContent = item.sku;
+        skuSpan.appendChild(skuStrong);
+
+        const copyBtn = document.createElement('button');
+        copyBtn.className = 'copy-sku-btn';
+        copyBtn.textContent = 'Копировать';
+        copyBtn.onclick = () => copySku(item.sku, copyBtn);
+
+        skuDiv.appendChild(skuSpan);
+        skuDiv.appendChild(copyBtn);
+
+        const titleLink = document.createElement('a');
+        titleLink.href = item.url;
+        titleLink.target = '_blank';
+        titleLink.className = 'card-title';
+        titleLink.title = item.title;
+        titleLink.textContent = item.title;
+
+        inner.appendChild(imgWrap);
+        inner.appendChild(priceDiv);
+        inner.appendChild(skuDiv);
+        inner.appendChild(titleLink);
+
+        card.appendChild(inner);
+        productsGrid.appendChild(card);
+    });
+}
+
+// Отрисовка правого виджета с общим флажком "Выбрать всё"
+function renderRightChecklist(items) {
+    rightChecklist.innerHTML = '';
+    if (!items.length) {
+        const hint = document.createElement('div');
+        hint.className = 'empty-hint';
+        hint.textContent = 'Сначала выполните поиск товаров';
+        rightChecklist.appendChild(hint);
+        saveProductsBtn.disabled = true;
+        return;
+    }
+
+    saveProductsBtn.disabled = false;
+
+    // Верхняя строка "Выбрать всё"
+    const selectAllLabel = document.createElement('label');
+    selectAllLabel.className = 'check-row';
+    selectAllLabel.style.borderBottom = '2px solid var(--border)';
+    selectAllLabel.style.fontWeight = '700';
+
+    const selectAllCheckbox = document.createElement('input');
+    selectAllCheckbox.type = 'checkbox';
+    selectAllCheckbox.id = 'selectAllCheckbox';
+    selectAllCheckbox.checked = true;
+
+    const selectAllInfo = document.createElement('div');
+    selectAllInfo.className = 'check-row-info';
+
+    const selectAllTitle = document.createElement('span');
+    selectAllTitle.className = 'check-row-title';
+    selectAllTitle.textContent = 'Выбрать всё';
+
+    selectAllInfo.appendChild(selectAllTitle);
+    selectAllLabel.appendChild(selectAllCheckbox);
+    selectAllLabel.appendChild(selectAllInfo);
+    rightChecklist.appendChild(selectAllLabel);
+
+    // Отрисовываем сами товары
+    items.forEach((item, idx) => {
+        const label = document.createElement('label');
+        label.className = 'check-row';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'item-checkbox';
+        cb.value = idx;
+        cb.checked = true;
+
+        const info = document.createElement('div');
+        info.className = 'check-row-info';
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'check-row-title';
+        titleSpan.textContent = item.title;
+
+        const priceSpan = document.createElement('span');
+        priceSpan.className = 'check-row-price';
+        priceSpan.textContent = item.price;
+
+        info.appendChild(titleSpan);
+        info.appendChild(priceSpan);
+        label.appendChild(cb);
+        label.appendChild(info);
+        rightChecklist.appendChild(label);
+    });
+
+    const itemCheckboxes = rightChecklist.querySelectorAll('.item-checkbox');
+
+    // Клик по "Выбрать всё" ставит или снимает все галочки
+    selectAllCheckbox.addEventListener('change', () => {
+        itemCheckboxes.forEach(cb => {
+            cb.checked = selectAllCheckbox.checked;
+        });
+    });
+
+    // Синхронизация при ручном снятии/установке галочки у товара
+    itemCheckboxes.forEach(cb => {
+        cb.addEventListener('change', () => {
+            const allChecked = Array.from(itemCheckboxes).every(box => box.checked);
+            selectAllCheckbox.checked = allChecked;
+        });
+    });
+}
+
+// Сохранение товаров
+saveProductsBtn.addEventListener('click', () => {
+    const checkedBoxes = rightChecklist.querySelectorAll('.item-checkbox:checked');
+    if (checkedBoxes.length === 0) return;
+
+    if (lastSearchQuery && !savedCategories.includes(lastSearchQuery)) {
+        savedCategories.push(lastSearchQuery);
+        renderCategoriesList(categorySearchInput.value);
+    }
+
+    saveProductsBtn.classList.add('saved');
+    setTimeout(() => {
+        saveProductsBtn.classList.remove('saved');
+    }, 1800);
+});
+
+// Отрисовка категорий слева
+function renderCategoriesList(filterText = '') {
+    categoriesList.innerHTML = '';
+    const query = filterText.trim().toLowerCase();
+    const filtered = savedCategories.filter(cat => cat.toLowerCase().includes(query));
+
+    if (filtered.length === 0) {
+        const hint = document.createElement('div');
+        hint.className = 'empty-hint';
+        hint.textContent = 'Нет сохранённых категорий';
+        categoriesList.appendChild(hint);
+        return;
+    }
+
+    filtered.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'category-item';
+        btn.textContent = cat;
+        categoriesList.appendChild(btn);
+    });
+}
+
+categorySearchInput.addEventListener('input', (e) => {
+    renderCategoriesList(e.target.value);
+});
+
+// Кнопка обновления цен
+updatePricesBtn.addEventListener('click', async () => {
+    const btnText = updatePricesBtn.querySelector('.btn-text');
+    const btnSpinner = updatePricesBtn.querySelector('.btn-spinner');
+
+    updatePricesBtn.disabled = true;
+    btnText.textContent = 'Обновление...';
+    btnSpinner.style.display = 'inline-block';
+
+    await new Promise(resolve => setTimeout(resolve, 1500));
+
+    updatePricesBtn.disabled = false;
+    btnText.textContent = 'Обновить цены товаров';
+    btnSpinner.style.display = 'none';
+});
+
+// Модальное окно удаления
+openDeleteModalBtn.addEventListener('click', () => {
+    modalCategoriesList.innerHTML = '';
+    
+    if (savedCategories.length === 0) {
+        const hint = document.createElement('div');
+        hint.className = 'empty-hint';
+        hint.textContent = 'Список категорий пуст';
+        modalCategoriesList.appendChild(hint);
+    } else {
+        savedCategories.forEach(cat => {
+            const label = document.createElement('label');
+            label.className = 'check-row';
+
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.value = cat;
+
+            const span = document.createElement('span');
+            span.className = 'check-row-title';
+            span.textContent = cat;
+
+            label.appendChild(cb);
+            label.appendChild(span);
+            modalCategoriesList.appendChild(label);
+        });
+    }
+
+    deleteModal.style.display = 'flex';
+});
+
+closeModalBtn.addEventListener('click', () => {
+    deleteModal.style.display = 'none';
+});
+
+deleteModal.addEventListener('click', (e) => {
+    if (e.target === deleteModal) {
+        deleteModal.style.display = 'none';
+    }
+});
+
+confirmDeleteBtn.addEventListener('click', () => {
+    const checked = Array.from(modalCategoriesList.querySelectorAll('input[type="checkbox"]:checked'));
+    if (checked.length === 0) return;
+
+    const toDelete = checked.map(cb => cb.value);
+    savedCategories = savedCategories.filter(cat => !toDelete.includes(cat));
+    renderCategoriesList(categorySearchInput.value);
+
+    confirmDeleteBtn.classList.add('deleted');
+    setTimeout(() => {
+        confirmDeleteBtn.classList.remove('deleted');
+        deleteModal.style.display = 'none';
+    }, 1200);
+});
+
+function copySku(sku, btnElement) {
+    navigator.clipboard.writeText(sku);
+    const oldText = btnElement.textContent;
+    btnElement.textContent = 'Скопировано!';
+    setTimeout(() => {
+        btnElement.textContent = oldText;
+    }, 1500);
+}
+
+renderCategoriesList();
