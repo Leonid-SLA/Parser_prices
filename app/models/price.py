@@ -22,6 +22,6 @@ class Price(Base):
     )
 
     recorded_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), index=True
+        server_default=func.now()
     )
     product: Mapped["Product"] = relationship(back_populates="prices")

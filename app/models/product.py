@@ -22,18 +22,9 @@ class Product(Base):
         unique=True
     )
 
-    marketplace: Mapped[str] = mapped_column(
-        String(32),
-        default='ozon'
-    )
-
-    created_at: Mapped[datetime] = mapped_column(
-        server_default=func.now()
-    )
-
-    updated_at: Mapped[datetime] = mapped_column(
-        server_default=func.now(),
-        onupdate=func.now()
+    articul: Mapped[str] = mapped_column(
+        String(64),
+        unique=True
     )
 
     prices: Mapped[list["Price"]] = relationship(back_populates="product")

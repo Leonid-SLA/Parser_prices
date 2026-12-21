@@ -276,21 +276,60 @@ function renderRightChecklist(items) {
     });
 }
 
-// Сохранение товаров
-saveProductsBtn.addEventListener('click', () => {
+// Сохранение выбранных товаров в базу данных
+saveProductsBtn.addEventListener('click', async () => {
     const checkedBoxes = rightChecklist.querySelectorAll('.item-checkbox:checked');
     if (checkedBoxes.length === 0) return;
 
-    if (lastSearchQuery && !savedCategories.includes(lastSearchQuery)) {
-        savedCategories.push(lastSearchQuery);
-        renderCategoriesList(categorySearchInput.value);
-    }
+    const payload = Array.from(checkedBoxes).map(cb => {
+        const idx = parseInt(cb.value, 10);
+        const item = currentItems[idx];
+        const numericPrice = parseFloat(item.price.replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
 
-    saveProductsBtn.classList.add('saved');
-    setTimeout(() => {
-        saveProductsBtn.classList.remove('saved');
-    }, 1800);
+        return {
+            Product: {
+                name: item.title.slice(0, 255),
+                sku: String(item.sku),
+                articul: String(item.sku)
+            },
+            Price: {
+                product_id: 0,
+                value: numericPrice
+            }
+        };
+    });
+
+    saveProductsBtn.disabled = true;
+
+    try {
+        const response = await fetch('/api/products/batch-save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(result.detail || 'Ошибка сохранения');
+        }
+
+        if (lastSearchQuery && !savedCategories.includes(lastSearchQuery)) {
+            savedCategories.push(lastSearchQuery);
+            renderCategoriesList(categorySearchInput.value);
+        }
+
+        saveProductsBtn.classList.add('saved');
+        setTimeout(() => {
+            saveProductsBtn.classList.remove('saved');
+        }, 1800);
+    } catch (error) {
+        alert('Не удалось сохранить товары: ' + error.message);
+    } finally {
+        saveProductsBtn.disabled = false;
+    }
 });
+
+
 
 // Отрисовка категорий слева
 function renderCategoriesList(filterText = '') {

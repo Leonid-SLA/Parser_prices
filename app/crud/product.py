@@ -8,7 +8,7 @@ async def create_product(db: AsyncSession, data: ProductSchema) -> Product:
     product = Product(
         name=data.name,
         sku=data.sku,
-        marketplace=data.marketplace
+        articul=data.articul
     )
     db.add(product)
     await db.commit()
@@ -26,3 +26,7 @@ async def get_product_by_id(db: AsyncSession, product_id: int) -> Product | None
 async def get_products(db: AsyncSession, skip: int = 0, limit: int = 100) -> list[Product]:
     result = await db.execute(select(Product).offset(skip).limit(limit))
     return list(result.scalars().all())
+
+async def get_product_by_articul(db: AsyncSession, articul: str) -> Product | None:
+    result = await db.execute(select(Product).where(Product.articul == articul))
+    return result.scalar_one_or_none()
