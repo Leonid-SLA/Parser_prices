@@ -8,7 +8,6 @@ import uvicorn
 app = FastAPI(title="Price Parser API", version="1.0.0")
 app.include_router(api_router, prefix="/api")
 
-# Подключаем статику (CSS и JS) из папки app/frontend
 app.mount("/static", StaticFiles(directory="app/frontend"), name="static")
 
 @app.get("/")
@@ -16,4 +15,4 @@ async def root():
     return FileResponse("app/frontend/index.html")
 
 if __name__ == '__main__':
-    uvicorn.run(app='main:app', reload=True)
+    uvicorn.run(app='main:app', reload=True, host="0.0.0.0", port=8000)

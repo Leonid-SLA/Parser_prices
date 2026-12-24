@@ -1,18 +1,19 @@
 import asyncio
 from urllib.parse import quote
+from random import randint
 from camoufox.async_api import AsyncCamoufox
 
 async def parse_ozon(query: str) -> list[dict]:
     if not query or not query.strip():
         return []
 
-    url = "/".join(["https://ozon.ru", "search", "?text=" + quote(query.strip())]) + "&from_global=true"
+    url = f"https://ozon.ru/search/?text={quote(query.strip())}&from_global=true"
 
-    async with AsyncCamoufox(headless=True) as browser:
+    async with AsyncCamoufox(headless="virtual", os='linux') as browser:
         page = await browser.new_page()
         await page.goto(url, wait_until="domcontentloaded")
         
-        await asyncio.sleep(5)
+        await asyncio.sleep(randint(1, 5))
         await page.mouse.wheel(0, 2000)
         await asyncio.sleep(2)
 

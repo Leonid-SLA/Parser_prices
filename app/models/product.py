@@ -22,6 +22,11 @@ class Product(Base):
         unique=True
     )
 
+    category: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False
+    )
+
     articul: Mapped[str] = mapped_column(
         String(64),
         unique=True

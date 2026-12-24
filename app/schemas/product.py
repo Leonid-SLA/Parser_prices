@@ -6,6 +6,7 @@ class ProductSchema(BaseModel):
     name: str = Field(max_length=255)
     sku: str = Field(max_length=64)
     articul: str = Field(max_length=64)
+    category: str = Field(max_length=64)
     marketplace: str = Field(default='ozon', max_length=32)
 
 class ProductResponse(ProductSchema):
