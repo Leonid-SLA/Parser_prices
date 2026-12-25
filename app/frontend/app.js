@@ -290,7 +290,8 @@ saveProductsBtn.addEventListener('click', async () => {
             Product: {
                 name: item.title.slice(0, 255),
                 sku: String(item.sku),
-                articul: String(item.sku)
+                articul: String(item.sku),
+                category: lastSearchQuery
             },
             Price: {
                 product_id: 0,

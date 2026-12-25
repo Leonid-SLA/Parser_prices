@@ -8,6 +8,7 @@ async def create_product(db: AsyncSession, data: ProductSchema) -> Product:
     product = Product(
         name=data.name,
         sku=data.sku,
+        category=data.category,
         articul=data.articul
     )
     db.add(product)

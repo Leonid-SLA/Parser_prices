@@ -4,6 +4,8 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from app.db.base import Base
+import asyncio
 
 from app.config import settings
 
@@ -22,3 +24,10 @@ SessionLocal = async_sessionmaker(
 async def get_session() -> AsyncGenerator[AsyncSession, None]:
     async with SessionLocal() as session:
         yield session
+
+async def create_tables():
+    from app.models.product import Product
+    from app.models.price import Price
+    
+    async with engine.begin() as conn: 
+        await conn.run_sync(Base.metadata.create_all)

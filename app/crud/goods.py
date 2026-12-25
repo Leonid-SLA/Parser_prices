@@ -8,8 +8,8 @@ from app.models.product import Product
 
 async def get_goods(session: AsyncSession) -> Sequence[Row]:
     statement = (
-        select(Product.id, Product.name, Product.marketplace, Price.value)
-        .join(Price, Product.id == Price.product_id)
-    )
+        select(Product.id, Product.name, Product.sku,
+               Product.category, Product.articul, Product.prices)
+        )
     result = await session.execute(statement)
     return result.all()
