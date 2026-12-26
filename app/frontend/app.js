@@ -416,20 +416,43 @@ deleteModal.addEventListener('click', (e) => {
     }
 });
 
-confirmDeleteBtn.addEventListener('click', () => {
+confirmDeleteBtn.addEventListener('click', async () => {
     const checked = Array.from(modalCategoriesList.querySelectorAll('input[type="checkbox"]:checked'));
     if (checked.length === 0) return;
 
     const toDelete = checked.map(cb => cb.value);
-    savedCategories = savedCategories.filter(cat => !toDelete.includes(cat));
-    renderCategoriesList(categorySearchInput.value);
+    confirmDeleteBtn.disabled = true;
 
-    confirmDeleteBtn.classList.add('deleted');
-    setTimeout(() => {
-        confirmDeleteBtn.classList.remove('deleted');
-        deleteModal.style.display = 'none';
-    }, 1200);
+    try {
+        await Promise.all(
+            toDelete.map(async (category) => {
+                const response = await fetch(`/api/goods/?category=${encodeURIComponent(category)}`, {
+                    method: 'DELETE'
+                });
+
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.detail || `Ошибка при удалении категории "${category}"`);
+                }
+            })
+        );
+
+        savedCategories = savedCategories.filter(cat => !toDelete.includes(cat));
+        renderCategoriesList(categorySearchInput.value);
+
+        confirmDeleteBtn.classList.add('deleted');
+        setTimeout(() => {
+            confirmDeleteBtn.classList.remove('deleted');
+            deleteModal.style.display = 'none';
+        }, 1200);
+    } catch (error) {
+        alert(error.message);
+    } finally {
+        confirmDeleteBtn.disabled = false;
+    }
 });
+
+
 
 function copySku(sku, btnElement) {
     navigator.clipboard.writeText(sku);
