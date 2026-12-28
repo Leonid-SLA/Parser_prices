@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Мониторинг цен Ozon</title>
-    <link rel="stylesheet" href="/static/style.css?v=5">
+    <link rel="stylesheet" href="/static/style.css?v=6">
 </head>
 <body>
     <header class="header">
@@ -14,6 +14,9 @@
                 <span class="logo-text">Price Parser</span>
             </div>
             <div class="header-right">
+                <button type="button" class="btn-back-search" id="backToSearchBtn" style="display: none;">
+                    ← Назад к поиску
+                </button>
                 <div class="header-stats" id="statsBadge">Готов к поиску</div>
                 <button type="button" class="theme-toggle" id="themeToggleBtn" title="Переключить тему" aria-label="Переключить тему">
                     <span class="theme-thumb">
@@ -48,7 +51,7 @@
             </div>
         </aside>
 
-        <!-- ЦЕНТРАЛЬНАЯ ЧАСТЬ: Поиск и сетка карточек -->
+        <!-- ЦЕНТРАЛЬНАЯ ЧАСТЬ (РЕЖИМ ПОИСКА): Поиск и сетка карточек -->
         <main class="center-content">
             <section class="search-section">
                 <h1>Поиск товаров</h1>
@@ -90,7 +93,46 @@
             <section class="products-grid" id="productsGrid"></section>
         </main>
 
-        <!-- ПРАВЫЙ ВИДЖЕТ: Выбор товаров для сохранения -->
+        <!-- ЦЕНТРАЛЬНАЯ ЧАСТЬ (РЕЖИМ КАТЕГОРИИ): Трейдинговая аналитика -->
+        <main class="center-content analytics-view" id="analyticsCenter" style="display: none;">
+            <div class="analytics-header-card">
+                <div class="analytics-title-row">
+                    <div>
+                        <span class="category-pill" id="analyticsCategoryBadge">Категория</span>
+                        <h1 class="analytics-product-title" id="analyticsProductTitle">Выберите товар справа</h1>
+                    </div>
+                    <div class="analytics-current-price-box">
+                        <div class="current-price-val" id="analyticsCurrentPrice">— ₽</div>
+                        <div class="price-diff-badge" id="analyticsPriceDiff">Нет данных</div>
+                    </div>
+                </div>
+
+                <div class="product-specs-bar" id="analyticsProductSpecs"></div>
+            </div>
+
+            <!-- График изменения цен в стиле трейдинга -->
+            <div class="chart-card">
+                <div class="chart-card-header">
+                    <h3>Динамика цены (история мониторинга)</h3>
+                    <div class="chart-legend">
+                        <span class="legend-item"><i class="dot-green"></i> Дешевле (вниз)</span>
+                        <span class="legend-item"><i class="dot-red"></i> Дороже (вверх)</span>
+                    </div>
+                </div>
+                <div class="chart-container" id="priceChartContainer"></div>
+            </div>
+
+            <!-- Умная сводка рекомендации -->
+            <div class="smart-advice-card" id="smartAdviceCard">
+                <div class="advice-icon" id="smartAdviceIcon">📊</div>
+                <div class="advice-content">
+                    <h4 id="smartAdviceTitle">Анализ цены</h4>
+                    <p id="smartAdviceText">Выберите товар из списка справа для расчёта рекомендации.</p>
+                </div>
+            </div>
+        </main>
+
+        <!-- ПРАВЫЙ ВИДЖЕТ (РЕЖИМ ПОИСКА): Выбор товаров для сохранения -->
         <aside class="side-widget right-widget">
             <h2 class="widget-title">Выбор для мониторинга</h2>
             <div class="checklist-container" id="rightChecklist">
@@ -103,6 +145,15 @@
                 </button>
                 <div class="subtle-note">Товары сохранятся для мониторинга цен</div>
             </div>
+        </aside>
+
+        <!-- ПРАВЫЙ ВИДЖЕТ (РЕЖИМ КАТЕГОРИИ): Список сохранённых товаров категории -->
+        <aside class="side-widget right-widget analytics-view" id="analyticsRightWidget" style="display: none;">
+            <div class="right-cat-header">
+                <span class="subtle-label">Выбранная категория</span>
+                <h2 class="widget-title" id="rightCategoryTitle" style="margin-bottom: 0;">—</h2>
+            </div>
+            <div class="category-products-list" id="categoryProductsList"></div>
         </aside>
     </div>
 
@@ -123,6 +174,6 @@
         </div>
     </div>
 
-    <script src="/static/app.js?v=16"></script>
+    <script src="/static/app.js?v=20"></script>
 </body>
 </html>
