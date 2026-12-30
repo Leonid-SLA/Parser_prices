@@ -1198,3 +1198,19 @@ opacity: 1;
     color: var(--text-muted);
     line-height: 1.5;
 }
+.analytics-footer-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+}
+
+.last-updated-tag {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--bg-subtle);
+    padding: 4px 12px;
+    border-radius: 8px;
+}

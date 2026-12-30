@@ -1,6 +1,9 @@
 let currentItems = [];
 let lastSearchQuery = "";
 let savedCategories = [];
+let allGoodsFromDB = [];
+let activeCategory = null;
+let activeProductId = null;
 
 // Управление темой (Светлая / Тёмная)
 const themeToggleBtn = document.getElementById('themeToggleBtn');
@@ -324,6 +327,14 @@ saveProductsBtn.addEventListener('click', async () => {
     }
 });
 
+function copySku(sku, btnElement) {
+    navigator.clipboard.writeText(sku);
+    const oldText = btnElement.textContent;
+    btnElement.textContent = 'Скопировано!';
+    setTimeout(() => {
+        btnElement.textContent = oldText;
+    }, 1500);
+}
 // Поиск по списку категорий слева
 categorySearchInput.addEventListener('input', (e) => {
     renderCategoriesList(e.target.value);
@@ -434,45 +445,32 @@ confirmDeleteBtn.addEventListener('click', async () => {
             renderCategoriesList(categorySearchInput.value);
         }
 
-confirmDeleteBtn.classList.add('deleted');
-setTimeout(() => {
-confirmDeleteBtn.classList.remove('deleted');
-deleteModal.style.display = 'none';
-}, 1200);
-} catch (error) {
-alert(error.message);
-} finally {
-confirmDeleteBtn.disabled = false;
-}
+        confirmDeleteBtn.classList.add('deleted');
+        setTimeout(() => {
+            confirmDeleteBtn.classList.remove('deleted');
+            deleteModal.style.display = 'none';
+        }, 1200);
+    } catch (error) {
+        alert(error.message);
+    } finally {
+        confirmDeleteBtn.disabled = false;
+    }
 });
-function copySku(sku, btnElement) {
-navigator.clipboard.writeText(sku);
-const oldText = btnElement.textContent;
-btnElement.textContent = 'Скопировано!';
-setTimeout(() => {
-btnElement.textContent = oldText;
-}, 1500);
-}
 // ==========================================
 // МОДУЛЬ АНАЛИТИКИ КАТЕГОРИЙ И ГРАФИКА ЦЕН
 // ==========================================
-let allGoodsFromDB = [];
-let activeCategory = null;
-let activeProductId = null;
-
-// Элементы переключения режимов
 const searchCenter = document.querySelector('main.center-content:not(.analytics-view)');
 const searchRightWidget = document.querySelector('aside.right-widget:not(.analytics-view)');
 const analyticsCenter = document.getElementById('analyticsCenter');
 const analyticsRightWidget = document.getElementById('analyticsRightWidget');
 const backToSearchBtn = document.getElementById('backToSearchBtn');
 
-// Элементы внутри экрана аналитики
 const analyticsCategoryBadge = document.getElementById('analyticsCategoryBadge');
 const analyticsProductTitle = document.getElementById('analyticsProductTitle');
 const analyticsCurrentPrice = document.getElementById('analyticsCurrentPrice');
 const analyticsPriceDiff = document.getElementById('analyticsPriceDiff');
 const analyticsProductSpecs = document.getElementById('analyticsProductSpecs');
+const analyticsLastUpdated = document.getElementById('analyticsLastUpdated');
 const priceChartContainer = document.getElementById('priceChartContainer');
 const smartAdviceCard = document.getElementById('smartAdviceCard');
 const smartAdviceIcon = document.getElementById('smartAdviceIcon');
@@ -495,7 +493,7 @@ backToSearchBtn.addEventListener('click', () => {
     renderCategoriesList(categorySearchInput.value);
 });
 
-// Отрисовка категорий слева (с подсветкой активной и открытием по клику)
+// Отрисовка категорий слева
 function renderCategoriesList(filterText = '') {
     categoriesList.innerHTML = '';
     const query = filterText.trim().toLowerCase();
@@ -519,12 +517,11 @@ function renderCategoriesList(filterText = '') {
     });
 }
 
-// Открытие окна аналитики выбранной категории
+// Открытие экрана аналитики выбранной категории
 async function openCategoryAnalytics(categoryName) {
     activeCategory = categoryName;
     renderCategoriesList(categorySearchInput.value);
 
-    // Перезапускаем плавную CSS-анимацию
     analyticsCenter.style.display = 'none';
     analyticsRightWidget.style.display = 'none';
     void analyticsCenter.offsetWidth;
@@ -553,6 +550,7 @@ async function openCategoryAnalytics(categoryName) {
         analyticsPriceDiff.textContent = 'Нет данных';
         analyticsPriceDiff.className = 'price-diff-badge neutral';
         analyticsProductSpecs.innerHTML = '';
+        if (analyticsLastUpdated) analyticsLastUpdated.textContent = 'Обновлено: —';
         priceChartContainer.innerHTML = '<div class="empty-hint">Нет истории цен</div>';
     }
 }
@@ -601,8 +599,20 @@ function renderCategoryProductsRight(products) {
     });
 }
 
-// Форматирование даты из БД (ДД.ММ, ЧЧ:ММ)
-function formatDbDate(isoString) {
+// Форматирование даты и времени строго БЕЗ секунд (ДД.ММ.ГГГГ, ЧЧ:ММ)
+function formatDbDateFull(isoString) {
+    const d = new Date(isoString);
+    return d.toLocaleString('ru-RU', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+}
+
+// Короткий формат для подписей под графиком (ДД.ММ, ЧЧ:ММ)
+function formatDbDateShort(isoString) {
     const d = new Date(isoString);
     return d.toLocaleString('ru-RU', {
         day: '2-digit',
@@ -612,7 +622,7 @@ function formatDbDate(isoString) {
     });
 }
 
-// Выбор товара: расчёт статистики, отрисовка графика и умной сводки
+// Выбор товара и расчёт статистики по центру
 function selectProductForAnalytics(product) {
     activeProductId = product.id;
     const categoryProducts = allGoodsFromDB.filter(g => g.category === activeCategory);
@@ -633,15 +643,17 @@ function selectProductForAnalytics(product) {
         analyticsPriceDiff.textContent = 'Нет записей';
         analyticsPriceDiff.className = 'price-diff-badge neutral';
         analyticsProductSpecs.innerHTML = '';
+        if (analyticsLastUpdated) analyticsLastUpdated.textContent = 'Обновлено: —';
         priceChartContainer.innerHTML = '<div class="empty-hint">История цен отсутствует</div>';
         return;
     }
 
+    const first = prices[0];
     const current = prices[prices.length - 1];
     const prev = prices.length > 1 ? prices[prices.length - 2] : current;
     const minPrice = Math.min(...prices.map(p => p.value));
     const maxPrice = Math.max(...prices.map(p => p.value));
-    const avgPrice = prices.reduce((acc, p) => acc + p.value, 0) / prices.length;
+    const avgPrice = Math.round(prices.reduce((acc, p) => acc + p.value, 0) / prices.length);
 
     analyticsCurrentPrice.textContent = current.value.toLocaleString('ru-RU') + ' ₽';
 
@@ -657,24 +669,32 @@ function selectProductForAnalytics(product) {
         analyticsPriceDiff.className = 'price-diff-badge neutral';
     }
 
-    // Характеристики товара и время последнего обновления
+    const totalDiff = current.value - first.value;
+    const totalDiffStr = totalDiff === 0
+        ? '0 ₽ (0%)'
+        : (totalDiff > 0 ? '+' : '') + totalDiff.toLocaleString('ru-RU') + ' ₽ (' + Math.round((totalDiff / first.value) * 100) + '%)';
+
     analyticsProductSpecs.innerHTML =
         '<div class="spec-box">' +
             '<span class="spec-label">Артикул Ozon</span>' +
             '<span class="spec-value">' + product.sku + '</span>' +
         '</div>' +
         '<div class="spec-box">' +
-            '<span class="spec-label">Мин / Макс цена</span>' +
-            '<span class="spec-value">' + minPrice.toLocaleString('ru-RU') + ' ₽ / ' + maxPrice.toLocaleString('ru-RU') + ' ₽</span>' +
+            '<span class="spec-label">Мин / Средняя / Макс</span>' +
+            '<span class="spec-value">' + minPrice.toLocaleString('ru-RU') + ' / ' + avgPrice.toLocaleString('ru-RU') + ' / ' + maxPrice.toLocaleString('ru-RU') + ' ₽</span>' +
         '</div>' +
         '<div class="spec-box">' +
-            '<span class="spec-label">Последнее обновление</span>' +
-            '<span class="spec-value">' + formatDbDate(current.rawDate) + '</span>' +
+            '<span class="spec-label">Замеров / Тренд</span>' +
+            '<span class="spec-value">' + prices.length + ' шт. (' + totalDiffStr + ')</span>' +
         '</div>' +
         '<div class="spec-box">' +
-            '<span class="spec-label">Карточка товара</span>' +
+            '<span class="spec-label">Ссылка на товар</span>' +
             '<a class="spec-link" href="https://ozon.ru' + product.sku + '/" target="_blank">Открыть на Ozon ↗</a>' +
         '</div>';
+
+    if (analyticsLastUpdated) {
+        analyticsLastUpdated.textContent = 'Обновлено: ' + formatDbDateFull(current.rawDate);
+    }
 
     renderTradingChart(prices);
     renderSmartAdvice(current.value, prev.value, minPrice, maxPrice, avgPrice, prices.length);
@@ -709,7 +729,6 @@ function renderTradingChart(prices) {
     svg.setAttribute('height', height);
     svg.setAttribute('class', 'trading-svg');
 
-    // Горизонтальные направляющие сетки
     for (let i = 0; i <= 3; i++) {
         const y = padTop + (plotHeight / 3) * i;
         const line = document.createElementNS(svgNS, 'line');
@@ -722,7 +741,6 @@ function renderTradingChart(prices) {
         svg.appendChild(line);
     }
 
-    // Отрисовка сегментов ломаной линии (красный вверх, зелёный вниз)
     for (let i = 1; i < prices.length; i++) {
         const x1 = getX(i - 1);
         const y1 = getY(prices[i - 1].value);
@@ -743,7 +761,6 @@ function renderTradingChart(prices) {
         svg.appendChild(seg);
     }
 
-    // Точки, цены над точками и дата+время снизу
     prices.forEach((p, idx) => {
         const cx = getX(idx);
         const cy = getY(p.value);
@@ -774,7 +791,7 @@ function renderTradingChart(prices) {
         priceLabel.textContent = p.value.toLocaleString('ru-RU') + ' ₽';
         svg.appendChild(priceLabel);
 
-        const dateStr = formatDbDate(p.rawDate);
+        const dateStr = formatDbDateShort(p.rawDate);
         const parts = dateStr.split(', ');
         const dayPart = parts[0] || dateStr;
         const timePart = parts[1] || '';
@@ -814,19 +831,25 @@ function renderSmartAdvice(current, prev, min, max, avg, count) {
         return;
     }
 
-    const avgRounded = Math.round(avg);
+    // Если за все замеры цена ни разу не менялась (min === max)
+    if (min === max) {
+        smartAdviceIcon.textContent = '⚖️';
+        smartAdviceTitle.textContent = 'Цена стабильна и пока не менялась';
+        smartAdviceText.textContent = 'За все ' + count + ' замера(ов) цена держится на одном уровне — ' + current.toLocaleString('ru-RU') + ' ₽. Скидок или повышений пока не зафиксировано.';
+        return;
+    }
 
     if (current <= min) {
         smartAdviceCard.classList.add('buy-now');
         smartAdviceIcon.textContent = '🔥';
         smartAdviceTitle.textContent = 'Отличный момент для покупки — минимальная цена!';
-        smartAdviceText.textContent = 'Текущая цена (' + current.toLocaleString('ru-RU') + ' ₽) находится на историческом минимуме за весь период наблюдений (средняя цена — ' + avgRounded.toLocaleString('ru-RU') + ' ₽). Рекомендуется брать сейчас.';
+        smartAdviceText.textContent = 'Текущая цена (' + current.toLocaleString('ru-RU') + ' ₽) находится на историческом минимуме за весь период наблюдений (средняя цена — ' + avg.toLocaleString('ru-RU') + ' ₽, максимум был ' + max.toLocaleString('ru-RU') + ' ₽). Рекомендуется брать сейчас.';
     } else if (current < prev && current <= avg) {
         smartAdviceCard.classList.add('buy-now');
         smartAdviceIcon.textContent = '✅';
         smartAdviceTitle.textContent = 'Выгодно покупать: цена пошла вниз';
-        smartAdviceText.textContent = 'Товар подешевел по сравнению с прошлым замером (' + prev.toLocaleString('ru-RU') + ' ₽) и сейчас стоит ниже своей средней цены (' + avgRounded.toLocaleString('ru-RU') + ' ₽). Хороший момент для заказа.';
-    } else if (current >= max && max > min) {
+        smartAdviceText.textContent = 'Товар подешевел по сравнению с прошлым замером (' + prev.toLocaleString('ru-RU') + ' ₽) и сейчас стоит ниже своей средней цены (' + avg.toLocaleString('ru-RU') + ' ₽). Хороший момент для заказа.';
+    } else if (current >= max) {
         smartAdviceCard.classList.add('wait');
         smartAdviceIcon.textContent = '⏳';
         smartAdviceTitle.textContent = 'Лучше подождать — цена на пике';
@@ -835,15 +858,16 @@ function renderSmartAdvice(current, prev, min, max, avg, count) {
         smartAdviceCard.classList.add('wait');
         smartAdviceIcon.textContent = '📈';
         smartAdviceTitle.textContent = 'Цена выросла — стоит понаблюдать';
-        smartAdviceText.textContent = 'Зафиксирован рост цены с ' + prev.toLocaleString('ru-RU') + ' ₽ до ' + current.toLocaleString('ru-RU') + ' ₽. Средняя цена за период составляет ' + avgRounded.toLocaleString('ru-RU') + ' ₽, минимальная — ' + min.toLocaleString('ru-RU') + ' ₽.';
+        smartAdviceText.textContent = 'Зафиксирован рост цены с ' + prev.toLocaleString('ru-RU') + ' ₽ до ' + current.toLocaleString('ru-RU') + ' ₽. Средняя цена за период составляет ' + avg.toLocaleString('ru-RU') + ' ₽, минимальная — ' + min.toLocaleString('ru-RU') + ' ₽.';
     } else {
         smartAdviceIcon.textContent = '⚖️';
         smartAdviceTitle.textContent = 'Цена стабильна, около средних значений';
-        smartAdviceText.textContent = 'Текущая цена (' + current.toLocaleString('ru-RU') + ' ₽) близка к средней (' + avgRounded.toLocaleString('ru-RU') + ' ₽). Если товар нужен срочно — можно брать, но на распродажах цена опускалась до ' + min.toLocaleString('ru-RU') + ' ₽.';
+        smartAdviceText.textContent = 'Текущая цена (' + current.toLocaleString('ru-RU') + ' ₽) близка к средней (' + avg.toLocaleString('ru-RU') + ' ₽). Если товар нужен срочно — можно брать, но на распродажах цена опускалась до ' + min.toLocaleString('ru-RU') + ' ₽.';
     }
 }
 
-// Общая функция загрузки товаров и категорий из БД
+
+// Загрузка товаров и категорий из БД
 async function fetchGoodsFromDB() {
     const response = await fetch('/api/goods/');
     if (!response.ok) {
@@ -858,7 +882,6 @@ async function fetchGoodsFromDB() {
     savedCategories = Array.from(uniqueCategories);
 }
 
-// Загрузка категорий при старте приложения
 async function loadCategoriesFromDB() {
     try {
         await fetchGoodsFromDB();

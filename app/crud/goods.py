@@ -16,7 +16,9 @@ async def get_goods(session: AsyncSession):
 from app.parsers.get_data_goods import parse_prices_by_skus
 
 async def update_all_goods_prices(session: AsyncSession) -> dict[str, int]:
-    result = await session.execute(select(Product))
+    result = await session.execute(
+        select(Product).options(selectinload(Product.prices))
+    )
     products = result.scalars().all()
 
     if not products:
@@ -27,11 +29,14 @@ async def update_all_goods_prices(session: AsyncSession) -> dict[str, int]:
 
     updated_count = 0
     for product in products:
-        if product.sku in fresh_prices:
+        sku = str(product.sku).strip()
+        if sku in fresh_prices:
+            new_val = fresh_prices[sku]
+            # Добавляем новую запись в историю цен
             session.add(
                 Price(
                     product_id=product.id,
-                    value=fresh_prices[product.sku]
+                    value=new_val
                 )
             )
             updated_count += 1
