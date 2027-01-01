@@ -288,7 +288,8 @@ saveProductsBtn.addEventListener('click', async () => {
                 name: item.title.slice(0, 255),
                 sku: String(item.sku),
                 articul: String(item.sku),
-                category: lastSearchQuery
+                category: lastSearchQuery,
+                image: item.image || null
             },
             Price: {
                 product_id: 0,
@@ -629,6 +630,20 @@ function selectProductForAnalytics(product) {
     renderCategoryProductsRight(categoryProducts);
 
     analyticsProductTitle.textContent = product.name;
+    
+    const thumbWrap = document.getElementById('chartProductThumbWrap');
+    const thumbImg = document.getElementById('chartProductImg');
+    if (thumbWrap && thumbImg) {
+        if (product.image) {
+            thumbImg.src = product.image;
+            thumbImg.alt = product.name;
+            thumbWrap.style.display = 'flex';
+        } else {
+            thumbWrap.style.display = 'none';
+            thumbImg.src = '';
+        }
+    }
+
 
     const prices = [...(product.prices || [])]
         .map(p => ({

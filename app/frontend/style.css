@@ -1214,3 +1214,29 @@ opacity: 1;
     padding: 4px 12px;
     border-radius: 8px;
 }
+.chart-product-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.chart-product-thumb {
+    width: 56px;
+    height: 56px;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    box-shadow: var(--depth-btn-soft);
+}
+
+.chart-product-thumb img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}

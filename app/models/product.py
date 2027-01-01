@@ -31,6 +31,10 @@ class Product(Base):
         String(64),
         unique=True
     )
+    
+    image: Mapped[str | None] = mapped_column(
+        String(512),
+          nullable=True)
 
     prices: Mapped[list["Price"]] = relationship(back_populates="product")
     

@@ -8,6 +8,7 @@ class ProductSchema(BaseModel):
     articul: str = Field(max_length=64)
     category: str = Field(max_length=64)
     marketplace: str = Field(default='ozon', max_length=32)
+    image: str = Field(max_length=512)
 
 class ProductResponse(ProductSchema):
     id: int

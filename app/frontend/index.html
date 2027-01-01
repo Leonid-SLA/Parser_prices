@@ -116,13 +116,22 @@
 
             <!-- График изменения цен в стиле трейдинга -->
             <div class="chart-card">
-                <div class="chart-card-header">
-                    <h3>Динамика цены (история мониторинга)</h3>
-                    <div class="chart-legend">
-                        <span class="legend-item"><i class="dot-green"></i> Дешевле (вниз)</span>
-                        <span class="legend-item"><i class="dot-red"></i> Дороже (вверх)</span>
+            <div class="chart-card-header">
+                <div class="chart-product-info">
+                    <div class="chart-product-thumb" id="chartProductThumbWrap" style="display: none;">
+                        <img id="chartProductImg" src="" alt="Фото товара">
+                    </div>
+                    <div>
+                        <h3>Динамика цены (история мониторинга)</h3>
+                        <span class="subtle-label" id="chartProductSubname">График изменения стоимости по замерам</span>
                     </div>
                 </div>
+                <div class="chart-legend">
+                    <span class="legend-item"><i class="dot-green"></i> Дешевле (вниз)</span>
+                    <span class="legend-item"><i class="dot-red"></i> Дороже (вверх)</span>
+                </div>
+            </div>
+
                 <div class="chart-container" id="priceChartContainer"></div>
             </div>
 
